@@ -519,7 +519,7 @@ class CocoaKoreanCapsLockTests(unittest.TestCase):
             "                                               cocoa_caps_lock_boundary_key(event)) &&\n"
             "            cocoa_input_source_is_input_method(),",
             "        follow_mode && cocoa_caps_lock_boundary_key(event),",
-            "    if (cocoa_caps_lock_mode() != COCOA_CAPS_LOCK_MODE_HANGUL ||\n        [event type] != NSEventTypeKeyDown) {",
+            "    if (cocoa_caps_lock_mode() != COCOA_CAPS_LOCK_MODE_HANGUL ||\n        [event type] != NSEventTypeKeyDown || [event isARepeat]) {",
             "input_method = type && CFEqual(type, kTISTypeKeyboardInputMode) &&\n"
             "                       ascii && !CFBooleanGetValue(ascii);",
             "    case kVK_Space:",
@@ -869,6 +869,44 @@ int main(void)
                         patched.index("    if ([view isKeyboardCaptured] && [view handleEvent:event]) {"))
         self.assertNotIn("Timestamp", added)
         self.assertNotIn("- (bool) handleEvent:(NSEvent *)event\n{\n    if (cocoa_caps_lock_key_event", patched)
+
+    def test_held_arrow_is_not_a_periodic_resync_boundary(self) -> None:
+        boundary = extract_c_block(
+            patched_hunks(), "static bool cocoa_caps_lock_boundary_key(NSEvent *event)", "\n}",
+        )
+        for selector, field in (("type", "type"), ("keyCode", "key"), ("isARepeat", "repeat")):
+            boundary = boundary.replace(f"[event {selector}]", f"event->{field}")
+        with tempfile.TemporaryDirectory() as directory:
+            source = Path(directory) / "repeat.c"
+            binary = Path(directory) / "repeat"
+            source.write_text(f"""
+#include <assert.h>
+#include <stdbool.h>
+
+enum {{ COCOA_CAPS_LOCK_MODE_HANGUL, NSEventTypeKeyDown, NSEventTypeKeyUp,
+       kVK_Space, kVK_Return, kVK_ANSI_KeypadEnter, kVK_Tab, kVK_Escape,
+       kVK_LeftArrow, kVK_RightArrow, kVK_UpArrow, kVK_DownArrow }};
+typedef struct {{ int type, key; bool repeat; }} NSEvent;
+static int cocoa_caps_lock_mode(void) {{ return COCOA_CAPS_LOCK_MODE_HANGUL; }}
+
+{boundary}
+
+int main(void)
+{{
+    for (int key = kVK_LeftArrow; key <= kVK_DownArrow; key++) {{
+        NSEvent event = {{ NSEventTypeKeyDown, key, false }};
+        assert(cocoa_caps_lock_boundary_key(&event));
+        event.repeat = true;
+        assert(!cocoa_caps_lock_boundary_key(&event));
+        event.type = NSEventTypeKeyUp;
+        event.repeat = false;
+        assert(!cocoa_caps_lock_boundary_key(&event));
+    }}
+}}
+""", encoding="utf-8")
+            subprocess.run(["cc", "-std=c99", "-Wall", "-Wextra", "-Werror",
+                            str(source), "-o", str(binary)], check=True)
+            subprocess.run([str(binary)], check=True)
 
     def test_guest_caps_lock_comes_from_the_guest_light(self) -> None:
         patched = patched_hunks()

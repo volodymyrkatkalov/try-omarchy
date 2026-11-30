@@ -11,6 +11,8 @@ Omarchy runs as it does on any computer. Try Omarchy connects it to your Mac in 
 - **Mac layouts work as printed.** That covers ANSI, ISO and JIS keyboards. On JIS, **かな** and **英数** turn the input method on and off. On a Mac with a Korean, Chinese or Japanese input source, Omarchy's input method follows the Mac's: switching with **Caps Lock** (한/영 on Korean Macs) or 🌐 switches Omarchy too. Hold Caps Lock for capitals. Control–Space stays with Omarchy. This needs Accessibility.
 - **The language comes from the Mac on first boot:** English, Chinese, Korean or Japanese. Other languages fall back to English. Later, change it inside Omarchy. Omarchy's own menus are in English only.
 
+Holding an arrow key keeps it repeating when Korean is enabled as a Mac input source.
+
 ## Clipboard, audio and camera
 
 - **Copy and paste work in both directions,** for text and images.
